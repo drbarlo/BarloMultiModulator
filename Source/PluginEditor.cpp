@@ -39,7 +39,7 @@ void VintageModLookAndFeel::drawRotarySlider (juce::Graphics& g,
     g.setColour (juce::Colours::black.withAlpha (0.50f * alpha));
     g.fillEllipse (cx - radius + 2.0f, cy - radius + 3.5f, radius * 2.0f, radius * 2.0f);
 
-    // Outer fluted MXR/boutique skirt
+    // Outer fluted skirt
     juce::ColourGradient skirtGrad (juce::Colour (0xff2e3238).withAlpha (alpha), cx, cy - radius,
                                     juce::Colour (0xff0e1013).withAlpha (alpha), cx, cy + radius, false);
     g.setGradientFill (skirtGrad);
@@ -159,6 +159,24 @@ BarloVintageModAudioProcessorEditor::getPaletteForMode (ModMode m) const noexcep
                 juce::Colour (0xffffdf4d), juce::Colour (0xffffe038),
                 juce::Colour (0xff16140c), juce::Colour (0xff3a2c06)
             };
+
+        case ModMode::BossPH1R:
+            // 1980-85 Japan Boss PH-1R: Iconic Vivid Boss Phaser Green chassis, crisp white graphics, red LED
+            return {
+                juce::Colour (0xff2cb850), juce::Colour (0xff11682a),
+                juce::Colour (0xff75f092), juce::Colour (0xff073615),
+                juce::Colour (0xff64ff8c), juce::Colour (0xffff2e2e),
+                juce::Colour (0xfff5fff7), juce::Colour (0xffb8f2c8)
+            };
+
+        case ModMode::UniVibe:
+            // 1969 Shin-Ei Uni-Vibe: Deep Slate-Indigo hammer-tone chassis, silver markings, warm incandescent bulb LED
+            return {
+                juce::Colour (0xff2b3348), juce::Colour (0xff131724),
+                juce::Colour (0xff6b7aa0), juce::Colour (0xff080a10),
+                juce::Colour (0xffffc259), juce::Colour (0xffffa228),
+                juce::Colour (0xfff4f0e4), juce::Colour (0xffb8c2da)
+            };
     }
 
     return {
@@ -173,15 +191,17 @@ BarloVintageModAudioProcessorEditor::BarloVintageModAudioProcessorEditor (BarloV
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
     setLookAndFeel (&lnf);
-    setSize (580, 600);
+    setSize (580, 636);
 
     auto& apvts = audioProcessor.getAPVTS();
 
-    // 4 Mode Selector Buttons
+    // 6 Mode Selector Buttons (2x3 Family Grid)
     stylePillButton (microBtn,    juce::Colour (0xffc42828), juce::Colours::white);
-    stylePillButton (phaseBtn,    juce::Colour (0xffd65715), juce::Colours::white);
     stylePillButton (mistressBtn, juce::Colour (0xff1c8a4c), juce::Colours::white);
-    stylePillButton (fl9Btn,      juce::Colour (0xffb88c0e), juce::Colour (0xff111111));
+    stylePillButton (fl9Btn,      juce::Colour (0xffc89910), juce::Colour (0xff111111));
+    stylePillButton (phaseBtn,    juce::Colour (0xffd65715), juce::Colours::white);
+    stylePillButton (ph1rBtn,     juce::Colour (0xff1e963d), juce::Colours::white);
+    stylePillButton (univibeBtn,  juce::Colour (0xff3d5082), juce::Colour (0xffffd67a));
 
     auto selectMode = [this] (int modeIdx)
     {
@@ -193,16 +213,20 @@ BarloVintageModAudioProcessorEditor::BarloVintageModAudioProcessorEditor (BarloV
     phaseBtn.onClick    = [selectMode]() { selectMode (1); };
     mistressBtn.onClick = [selectMode]() { selectMode (2); };
     fl9Btn.onClick      = [selectMode]() { selectMode (3); };
+    ph1rBtn.onClick     = [selectMode]() { selectMode (4); };
+    univibeBtn.onClick  = [selectMode]() { selectMode (5); };
 
     addAndMakeVisible (microBtn);
-    addAndMakeVisible (phaseBtn);
     addAndMakeVisible (mistressBtn);
     addAndMakeVisible (fl9Btn);
+    addAndMakeVisible (phaseBtn);
+    addAndMakeVisible (ph1rBtn);
+    addAndMakeVisible (univibeBtn);
 
     // Knobs
     configureKnob (knob1, 3.2, "");
-    configureKnob (knob2, 5.5, "");
-    configureKnob (knob3, 4.5, "");
+    configureKnob (knob2, 6.0, "");
+    configureKnob (knob3, 4.8, "");
     configureKnob (knob4, 4.0, "");
     configureKnob (mixKnob, 50.0, "%");
     mixKnob.getProperties().set ("pointerColour", juce::String ("ff56ccff"));
@@ -287,7 +311,7 @@ void BarloVintageModAudioProcessorEditor::configureShelfFader (juce::Slider& fad
 void BarloVintageModAudioProcessorEditor::stylePillButton (juce::TextButton& btn, juce::Colour onBg, juce::Colour onText)
 {
     btn.setClickingTogglesState (false);
-    btn.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff1c1f24));
+    btn.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff1a1d22));
     btn.setColour (juce::TextButton::buttonOnColourId, onBg);
     btn.setColour (juce::TextButton::textColourOffId, juce::Colour (0xffaeb5bf));
     btn.setColour (juce::TextButton::textColourOnId, onText);
@@ -306,10 +330,12 @@ void BarloVintageModAudioProcessorEditor::syncUiFromParams()
 {
     auto& apvts = audioProcessor.getAPVTS();
 
-    currentMode    = static_cast<ModMode> (juce::jlimit (0, 3, static_cast<int> (std::round (apvts.getRawParameterValue ("mode")->load()))));
+    currentMode    = static_cast<ModMode> (juce::jlimit (0, 5, static_cast<int> (std::round (apvts.getRawParameterValue ("mode")->load()))));
     isPhase90      = (apvts.getRawParameterValue ("phase90")->load() > 0.5f);
     isPhaseBlock   = (apvts.getRawParameterValue ("phaseBlock")->load() > 0.5f);
     isFilterMatrix = (apvts.getRawParameterValue ("filterMatrix")->load() > 0.5f);
+    isVibeModern   = (apvts.getRawParameterValue ("vibeModern")->load() > 0.5f);
+    isVibeVibrato  = (apvts.getRawParameterValue ("vibeVibrato")->load() > 0.5f);
     isStereoWide   = (apvts.getRawParameterValue ("stereoWide")->load() > 0.5f);
     isShelfWetOnly = (apvts.getRawParameterValue ("shelfWetOnly")->load() > 0.5f);
     isActive       = (apvts.getRawParameterValue ("active")->load() > 0.5f);
@@ -318,24 +344,31 @@ void BarloVintageModAudioProcessorEditor::syncUiFromParams()
     phaseBtn.setToggleState    (currentMode == ModMode::Phase4590,   juce::dontSendNotification);
     mistressBtn.setToggleState (currentMode == ModMode::Mistress,    juce::dontSendNotification);
     fl9Btn.setToggleState      (currentMode == ModMode::IbanezFL9,   juce::dontSendNotification);
+    ph1rBtn.setToggleState     (currentMode == ModMode::BossPH1R,    juce::dontSendNotification);
+    univibeBtn.setToggleState  (currentMode == ModMode::UniVibe,     juce::dontSendNotification);
 
     shelfWetBtn.setToggleState (isShelfWetOnly,   juce::dontSendNotification);
     shelfAllBtn.setToggleState (! isShelfWetOnly, juce::dontSendNotification);
 
     // Enable only the authentic knobs for the active circuit mode:
-    //   Micro Flange: knob1 (RATE) + knob3 (REGEN)
-    //   Phase 45/90:  knob1 (SPEED)
-    //   Mistress:     knob1 (RATE, dimmed in Filter Matrix) + knob2 (RANGE) + knob3 (COLOR)
-    //   FL-9:         knob1 (SPEED) + knob2 (WIDTH) + knob3 (REGEN) + knob4 (D-TIME)
+    //   Micro Flange: RATE (1), REGEN (3)
+    //   Phase 45/90:  SPEED (1)
+    //   Mistress:     RATE (1, dimmed in Matrix), RANGE (2), COLOR (3)
+    //   FL-9:         SPEED (1), WIDTH (2), REGEN (3), D-TIME (4)
+    //   Boss PH-1R:   RATE (1), DEPTH (2), RES (3)
+    //   Uni-Vibe:     SPEED (1), INTENSITY (2), LAMP BIAS (3)
     const bool k1On = ! (currentMode == ModMode::Mistress && isFilterMatrix);
-    const bool k2On = (currentMode == ModMode::Mistress || currentMode == ModMode::IbanezFL9);
+    const bool k2On = (currentMode == ModMode::Mistress || currentMode == ModMode::IbanezFL9 ||
+                       currentMode == ModMode::BossPH1R || currentMode == ModMode::UniVibe);
     const bool k3On = (currentMode != ModMode::Phase4590);
     const bool k4On = (currentMode == ModMode::IbanezFL9);
+    const bool mixOn = ! (currentMode == ModMode::UniVibe && isVibeVibrato);
 
     knob1.setEnabled (k1On);
     knob2.setEnabled (k2On);
     knob3.setEnabled (k3On);
     knob4.setEnabled (k4On);
+    mixKnob.setEnabled (mixOn);
 
     repaint();
 }
@@ -344,10 +377,12 @@ void BarloVintageModAudioProcessorEditor::timerCallback()
 {
     auto& apvts = audioProcessor.getAPVTS();
 
-    const auto pMode   = static_cast<ModMode> (juce::jlimit (0, 3, static_cast<int> (std::round (apvts.getRawParameterValue ("mode")->load()))));
+    const auto pMode   = static_cast<ModMode> (juce::jlimit (0, 5, static_cast<int> (std::round (apvts.getRawParameterValue ("mode")->load()))));
     const bool p90     = (apvts.getRawParameterValue ("phase90")->load() > 0.5f);
     const bool pBlk    = (apvts.getRawParameterValue ("phaseBlock")->load() > 0.5f);
     const bool pMat    = (apvts.getRawParameterValue ("filterMatrix")->load() > 0.5f);
+    const bool pVMod   = (apvts.getRawParameterValue ("vibeModern")->load() > 0.5f);
+    const bool pVVib   = (apvts.getRawParameterValue ("vibeVibrato")->load() > 0.5f);
     const bool pWide   = (apvts.getRawParameterValue ("stereoWide")->load() > 0.5f);
     const bool pWet    = (apvts.getRawParameterValue ("shelfWetOnly")->load() > 0.5f);
     const bool pAct    = (apvts.getRawParameterValue ("active")->load() > 0.5f);
@@ -355,14 +390,15 @@ void BarloVintageModAudioProcessorEditor::timerCallback()
     bool needsRepaint = false;
 
     if (pMode != currentMode || p90 != isPhase90 || pBlk != isPhaseBlock ||
-        pMat != isFilterMatrix || pWide != isStereoWide || pWet != isShelfWetOnly || pAct != isActive)
+        pMat != isFilterMatrix || pVMod != isVibeModern || pVVib != isVibeVibrato ||
+        pWide != isStereoWide || pWet != isShelfWetOnly || pAct != isActive)
     {
         syncUiFromParams();
         needsRepaint = true;
     }
 
     const float nextPulse = audioProcessor.getLfoDisplay01();
-    if (std::abs (nextPulse - ledPulse) > 0.02f)
+    if (std::abs (nextPulse - ledPulse) > 0.015f)
     {
         ledPulse = nextPulse;
         needsRepaint = true;
@@ -397,12 +433,17 @@ void BarloVintageModAudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
     }
     else if (currentMode == ModMode::Phase4590)
     {
-        if (phaseStageBounds.contains (pos))    flipBool ("phase90");
-        else if (phaseEraBounds.contains (pos)) flipBool ("phaseBlock");
+        if (leftBottomToggleBounds.contains (pos))       flipBool ("phase90");
+        else if (rightBottomToggleBounds.contains (pos)) flipBool ("phaseBlock");
     }
     else if (currentMode == ModMode::Mistress)
     {
-        if (matrixSwitchBounds.contains (pos))  flipBool ("filterMatrix");
+        if (centerBottomToggleBounds.contains (pos))     flipBool ("filterMatrix");
+    }
+    else if (currentMode == ModMode::UniVibe)
+    {
+        if (leftBottomToggleBounds.contains (pos))       flipBool ("vibeModern");
+        else if (rightBottomToggleBounds.contains (pos)) flipBool ("vibeVibrato");
     }
 }
 
@@ -456,18 +497,17 @@ void BarloVintageModAudioProcessorEditor::drawHorizontalToggle (juce::Graphics& 
     const float cx = f.getCentreX();
     const float cy = f.getCentreY();
 
-    // Recessed mini pill plate
     g.setColour (juce::Colour (0xff0a0c0f));
     g.fillRoundedRectangle (f, 7.0f);
     g.setColour (juce::Colour (0xff2e343e));
     g.drawRoundedRectangle (f, 7.0f, 1.0f);
 
-    g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
+    g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
     g.setColour (! isRightSelected ? activeAccent : juce::Colour (0xff707884));
-    g.drawText (leftLabel, area.getX() + 6, area.getY(), area.getWidth() / 2 - 20, area.getHeight(), juce::Justification::centredRight);
+    g.drawText (leftLabel, area.getX() + 4, area.getY(), area.getWidth() / 2 - 18, area.getHeight(), juce::Justification::centredRight);
 
     g.setColour (isRightSelected ? activeAccent : juce::Colour (0xff707884));
-    g.drawText (rightLabel, static_cast<int> (cx) + 16, area.getY(), area.getWidth() / 2 - 22, area.getHeight(), juce::Justification::centredLeft);
+    g.drawText (rightLabel, static_cast<int> (cx) + 15, area.getY(), area.getWidth() / 2 - 19, area.getHeight(), juce::Justification::centredLeft);
 
     // Chrome toggle collar
     juce::ColourGradient nutGrad (juce::Colour (0xffdce0e5), cx - 9.0f, cy - 9.0f,
@@ -493,7 +533,7 @@ void BarloVintageModAudioProcessorEditor::paint (juce::Graphics& g)
     const float h = static_cast<float> (getHeight());
     const auto pal = getPaletteForMode (currentMode);
 
-    // 1. Adaptive Authentic Pedal Chassis (Black M152 / Orange Phase 90 / Silver Mistress / Yellow FL-9)
+    // 1. Adaptive Authentic Pedal Chassis (6 Iconic Colors)
     juce::ColourGradient chassisGrad (pal.chassisTop, 0.0f, 0.0f, pal.chassisBottom, 0.0f, h, false);
     g.setGradientFill (chassisGrad);
     g.fillAll();
@@ -515,26 +555,26 @@ void BarloVintageModAudioProcessorEditor::paint (juce::Graphics& g)
     // Top left Dr. Barlo badge
     g.setColour (pal.bannerText);
     g.setFont (juce::Font (juce::FontOptions (13.5f, juce::Font::bold)));
-    g.drawText ("DR. BARLO", 24, 20, 140, 24, juce::Justification::centredLeft);
+    g.drawText ("DR. BARLO", 24, 18, 140, 24, juce::Justification::centredLeft);
 
-    // Top Jewel LED (pulses subtly with live LFO rate!)
+    // Top Jewel LED (breathes live with LFO or Uni-Vibe incandescent lamp heartbeat!)
     const float ledX = w * 0.5f;
-    const float ledY = 32.0f;
-    const float glowStrength = 0.42f + 0.40f * ledPulse;
+    const float ledY = 30.0f;
+    const float glowStrength = 0.35f + 0.52f * ledPulse;
 
     if (isActive)
     {
         juce::ColourGradient glow (pal.ledColour.withAlpha (glowStrength), ledX, ledY,
-                                   pal.ledColour.withAlpha (0.0f), ledX + 22.0f, ledY, true);
+                                   pal.ledColour.withAlpha (0.0f), ledX + 23.0f, ledY, true);
         g.setGradientFill (glow);
-        g.fillEllipse (ledX - 22.0f, ledY - 22.0f, 44.0f, 44.0f);
+        g.fillEllipse (ledX - 23.0f, ledY - 23.0f, 46.0f, 46.0f);
     }
 
     g.setColour (juce::Colour (0xffaeb6be));
     g.fillEllipse (ledX - 9.0f, ledY - 9.0f, 18.0f, 18.0f);
     g.setColour (juce::Colour (0xff121518));
     g.fillEllipse (ledX - 7.0f, ledY - 7.0f, 14.0f, 14.0f);
-    const juce::Colour litCore = pal.ledColour.withMultipliedBrightness (0.72f + 0.35f * ledPulse);
+    const juce::Colour litCore = pal.ledColour.withMultipliedBrightness (0.65f + 0.45f * ledPulse);
     g.setColour (isActive ? litCore : pal.ledColour.darker (2.8f).withAlpha (0.45f));
     g.fillEllipse (ledX - 5.5f, ledY - 5.5f, 11.0f, 11.0f);
     if (isActive)
@@ -543,9 +583,9 @@ void BarloVintageModAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillEllipse (ledX - 2.4f, ledY - 3.0f, 3.4f, 3.4f);
     }
 
-    // 2. Main Dark Recessed Control Plate (guarantees crisp legibility across all 4 chassis colors)
-    const auto controlPlate = juce::Rectangle<float> (20.0f, 102.0f, w - 40.0f, 322.0f);
-    g.setColour (juce::Colour (0xff121418).withAlpha (0.93f));
+    // 2. Main Dark Recessed Control Plate (y = 128..450)
+    const auto controlPlate = juce::Rectangle<float> (20.0f, 128.0f, w - 40.0f, 322.0f);
+    g.setColour (juce::Colour (0xff121418).withAlpha (0.94f));
     g.fillRoundedRectangle (controlPlate, 12.0f);
     g.setColour (pal.accent.withAlpha (0.45f));
     g.drawRoundedRectangle (controlPlate, 12.0f, 1.4f);
@@ -570,16 +610,21 @@ void BarloVintageModAudioProcessorEditor::paint (juce::Graphics& g)
                 : "ELECTRIC MISTRESS   |   SAD1024 BBD";
             break;
         case ModMode::IbanezFL9:   circuitHeader = "IBANEZ FL-9 (80s)   |   MN3207 BBD"; break;
+        case ModMode::BossPH1R:    circuitHeader = "BOSS PH-1R (JAPAN)   |   4-STAGE WIDE JFET"; break;
+        case ModMode::UniVibe:
+            circuitHeader = juce::String (isVibeModern ? "UNI-VIBE MODERN   |   " : "1969 SHIN-EI UNI-VIBE   |   ")
+                          + (isVibeVibrato ? "PITCH VIBRATO" : "OPTICAL CHORUS");
+            break;
     }
 
     g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
     g.setColour (pal.accent);
-    g.drawText (circuitHeader, 24, 110, bayDividerX - 28, 16, juce::Justification::centred);
+    g.drawText (circuitHeader, 24, 136, bayDividerX - 28, 16, juce::Justification::centred);
 
     g.setColour (juce::Colour (0xffffb84d));
-    g.drawText ("666 Hz SHELF", bayDividerX + 4, 110, static_cast<int> (controlPlate.getRight()) - bayDividerX - 8, 16, juce::Justification::centred);
+    g.drawText ("666 Hz SHELF", bayDividerX + 4, 136, static_cast<int> (controlPlate.getRight()) - bayDividerX - 8, 16, juce::Justification::centred);
 
-    // Dynamic Knob Labels (each dims cleanly when inactive for the selected pedal!)
+    // Dynamic Knob Labels
     juce::String k1Lbl = "RATE";
     juce::String k2Lbl = "---";
     juce::String k3Lbl = "REGEN";
@@ -587,26 +632,28 @@ void BarloVintageModAudioProcessorEditor::paint (juce::Graphics& g)
 
     switch (currentMode)
     {
-        case ModMode::MicroFlange: k1Lbl = "RATE";  k2Lbl = "---";   k3Lbl = "REGEN"; k4Lbl = "---";    break;
-        case ModMode::Phase4590:   k1Lbl = "SPEED"; k2Lbl = "---";   k3Lbl = "---";   k4Lbl = "---";    break;
-        case ModMode::Mistress:    k1Lbl = "RATE";  k2Lbl = "RANGE"; k3Lbl = "COLOR"; k4Lbl = "---";    break;
-        case ModMode::IbanezFL9:   k1Lbl = "SPEED"; k2Lbl = "WIDTH"; k3Lbl = "REGEN"; k4Lbl = "D-TIME"; break;
+        case ModMode::MicroFlange: k1Lbl = "RATE";  k2Lbl = "---";       k3Lbl = "REGEN";     k4Lbl = "---";    break;
+        case ModMode::Phase4590:   k1Lbl = "SPEED"; k2Lbl = "---";       k3Lbl = "---";       k4Lbl = "---";    break;
+        case ModMode::Mistress:    k1Lbl = "RATE";  k2Lbl = "RANGE";     k3Lbl = "COLOR";     k4Lbl = "---";    break;
+        case ModMode::IbanezFL9:   k1Lbl = "SPEED"; k2Lbl = "WIDTH";     k3Lbl = "REGEN";     k4Lbl = "D-TIME"; break;
+        case ModMode::BossPH1R:    k1Lbl = "RATE";  k2Lbl = "DEPTH";     k3Lbl = "RES";       k4Lbl = "---";    break;
+        case ModMode::UniVibe:     k1Lbl = "SPEED"; k2Lbl = "INTENSITY"; k3Lbl = "LAMP BIAS"; k4Lbl = "---";    break;
     }
 
     auto drawKnobLabel = [&] (const juce::Slider& s, const juce::String& text, juce::Colour col)
     {
-        g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+        g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
         g.setColour (s.isEnabled() ? col : juce::Colour (0xff4d535e));
-        g.drawText (text, s.getX() - 6, s.getY() - 18, s.getWidth() + 12, 16, juce::Justification::centred);
+        g.drawText (text, s.getX() - 10, s.getY() - 18, s.getWidth() + 20, 16, juce::Justification::centred);
     };
 
     drawKnobLabel (knob1, k1Lbl, juce::Colour (0xfff6f2e4));
     drawKnobLabel (knob2, k2Lbl, juce::Colour (0xfff6f2e4));
-    drawKnobLabel (mixKnob, "MIX", juce::Colour (0xff56ccff));
+    drawKnobLabel (mixKnob, (currentMode == ModMode::UniVibe && isVibeVibrato) ? "MIX (100%)" : "MIX", juce::Colour (0xff56ccff));
     drawKnobLabel (knob3, k3Lbl, juce::Colour (0xfff6f2e4));
     drawKnobLabel (knob4, k4Lbl, juce::Colour (0xfff6f2e4));
 
-    // Stereo Spread Toggle (always available right below MIX)
+    // Stereo Spread Toggle (right below MIX)
     g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::bold)));
     g.setColour (juce::Colour (0xff8c94a0));
     g.drawText ("STEREO", stereoSwitchBounds.getX(), stereoSwitchBounds.getY() - 16, stereoSwitchBounds.getWidth(), 14, juce::Justification::centred);
@@ -614,19 +661,24 @@ void BarloVintageModAudioProcessorEditor::paint (juce::Graphics& g)
     drawToggleSwitch (g, stereoSwitchBounds, "MONO", "WIDE", isStereoWide,
                       isStereoWide ? juce::Colour (0xff56ccff) : juce::Colour (0xfff6f2e4));
 
-    // Mode-Specific Bottom Toggle Strip (y = 360..412)
+    // Mode-Specific Bottom Toggle Strip (y = 392..432)
     if (currentMode == ModMode::Phase4590)
     {
-        drawHorizontalToggle (g, phaseStageBounds, "PHASE 45", "PHASE 90", isPhase90, pal.accent);
-        drawHorizontalToggle (g, phaseEraBounds,   "SCRIPT",   "BLOCK",    isPhaseBlock, pal.accent);
+        drawHorizontalToggle (g, leftBottomToggleBounds,  "PHASE 45", "PHASE 90", isPhase90,    pal.accent);
+        drawHorizontalToggle (g, rightBottomToggleBounds, "SCRIPT",   "BLOCK",    isPhaseBlock, pal.accent);
     }
     else if (currentMode == ModMode::Mistress)
     {
-        drawHorizontalToggle (g, matrixSwitchBounds, "LFO SWEEP", "FILTER MATRIX", isFilterMatrix, pal.accent);
+        drawHorizontalToggle (g, centerBottomToggleBounds, "LFO SWEEP", "FILTER MATRIX", isFilterMatrix, pal.accent);
+    }
+    else if (currentMode == ModMode::UniVibe)
+    {
+        drawHorizontalToggle (g, leftBottomToggleBounds,  "69 VINT", "MODERN",  isVibeModern,  pal.accent);
+        drawHorizontalToggle (g, rightBottomToggleBounds, "CHORUS",  "VIBRATO", isVibeVibrato, pal.accent);
     }
     else
     {
-        const auto infoBox = juce::Rectangle<float> (36.0f, 366.0f, 346.0f, 40.0f);
+        const auto infoBox = juce::Rectangle<float> (36.0f, 392.0f, 346.0f, 40.0f);
         g.setColour (juce::Colour (0xff0a0c0f));
         g.fillRoundedRectangle (infoBox, 7.0f);
         g.setColour (juce::Colour (0xff2a303a));
@@ -634,9 +686,13 @@ void BarloVintageModAudioProcessorEditor::paint (juce::Graphics& g)
 
         g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
         g.setColour (juce::Colour (0xff9da5b2));
-        const juce::String infoTxt = (currentMode == ModMode::MicroFlange)
-            ? "512-STAGE ANALOG BBD   |   LOCKED SWEET-SPOT SWEEP"
-            : "1024-STAGE MN3207 BBD   |   FULL 4-KNOB 80s FLANGER";
+        juce::String infoTxt;
+        if (currentMode == ModMode::MicroFlange)
+            infoTxt = "512-STAGE ANALOG BBD   |   LOCKED SWEET-SPOT SWEEP";
+        else if (currentMode == ModMode::IbanezFL9)
+            infoTxt = "1024-STAGE MN3207 BBD   |   FULL 4-KNOB 80s FLANGER";
+        else
+            infoTxt = "1980s JAPAN PH-1R   |   RES 0% = LIQUID PH-1 TO VOCAL";
         g.drawText (infoTxt, infoBox.toNearestInt(), juce::Justification::centred);
     }
 
@@ -671,17 +727,17 @@ void BarloVintageModAudioProcessorEditor::paint (juce::Graphics& g)
 
     // 4. Pedal Title & Silkscreen Banner
     g.setColour (pal.bannerText);
-    g.setFont (juce::Font (juce::FontOptions (25.0f, juce::Font::bold)));
-    g.drawText ("VINTAGE MOD", 20, 432, static_cast<int> (w) - 40, 28, juce::Justification::centred);
+    g.setFont (juce::Font (juce::FontOptions (24.0f, juce::Font::bold)));
+    g.drawText ("VINTAGE MOD", 20, 458, static_cast<int> (w) - 40, 28, juce::Justification::centred);
 
     g.setColour (pal.subText);
-    g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
-    g.drawText ("MICRO FLANGE   |   PHASE 45/90   |   MISTRESS   |   FL-9",
-                20, 461, static_cast<int> (w) - 40, 16, juce::Justification::centred);
+    g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::bold)));
+    g.drawText ("MICRO FLANGE  |  MISTRESS  |  FL-9  |  PHASE 45/90  |  PH-1R  |  UNI-VIBE",
+                16, 487, static_cast<int> (w) - 32, 16, juce::Justification::centred);
 
     // Subtle divider line
     g.setColour (pal.bannerText.withAlpha (0.25f));
-    g.drawHorizontalLine (482, 48.0f, w - 48.0f);
+    g.drawHorizontalLine (508, 48.0f, w - 48.0f);
 
     // 5. Classic Chrome Stomp Footswitch
     const float sx = static_cast<float> (stompBounds.getCentreX());
@@ -721,56 +777,68 @@ void BarloVintageModAudioProcessorEditor::paint (juce::Graphics& g)
                 break;
             case ModMode::Mistress:    modeTxt = isFilterMatrix ? "MISTRESS MATRIX" : "MISTRESS"; break;
             case ModMode::IbanezFL9:   modeTxt = "IBANEZ FL-9"; break;
+            case ModMode::BossPH1R:    modeTxt = "BOSS PH-1R"; break;
+            case ModMode::UniVibe:
+                modeTxt = juce::String (isVibeModern ? "UNI-VIBE MOD " : "UNI-VIBE 69 ")
+                        + (isVibeVibrato ? "VIBRATO" : "CHORUS");
+                break;
         }
         statusTxt = "ENGAGED  |  " + modeTxt
                   + (isStereoWide ? "  |  WIDE STEREO" : "  |  MONO")
                   + (isShelfWetOnly ? "  |  666 WET" : "  |  666 ALL");
     }
-    g.drawText (statusTxt, 20, 572, static_cast<int> (w) - 40, 20, juce::Justification::centred);
+    g.drawText (statusTxt, 20, 602, static_cast<int> (w) - 40, 20, juce::Justification::centred);
 }
 
 void BarloVintageModAudioProcessorEditor::resized()
 {
-    flatShelfBtn.setBounds (getWidth() - 102, 20, 80, 24);
+    flatShelfBtn.setBounds (getWidth() - 102, 18, 80, 24);
 
-    // 4 Mode Selector Buttons (x = 20..560, y = 58..88)
-    const int modeY = 58;
-    const int modeH = 30;
-    const int modeW = 129;
-    const int gap   = 8;
-    microBtn.setBounds    (20,                      modeY, modeW, modeH);
-    phaseBtn.setBounds    (20 + (modeW + gap),      modeY, modeW, modeH);
-    mistressBtn.setBounds (20 + (modeW + gap) * 2,  modeY, modeW, modeH);
-    fl9Btn.setBounds      (20 + (modeW + gap) * 3,  modeY, modeW, modeH);
+    // 2x3 Mode Selector Grid (x = 20..560, total width = 540 -> 3 buttons x 174 + 2 gaps x 9 = 540)
+    const int btnW  = 174;
+    const int btnH  = 27;
+    const int gapX  = 9;
+    const int row1Y = 54;
+    const int row2Y = 87;
+
+    // Top Row: Analog BBD Flangers
+    microBtn.setBounds    (20,                  row1Y, btnW, btnH);
+    mistressBtn.setBounds (20 + (btnW + gapX),  row1Y, btnW, btnH);
+    fl9Btn.setBounds      (20 + (btnW + gapX)*2, row1Y, btnW, btnH);
+
+    // Bottom Row: All-Pass & Optical Phasers
+    phaseBtn.setBounds    (20,                  row2Y, btnW, btnH);
+    ph1rBtn.setBounds     (20 + (btnW + gapX),  row2Y, btnW, btnH);
+    univibeBtn.setBounds  (20 + (btnW + gapX)*2, row2Y, btnW, btnH);
 
     // Left Bay Knobs (x = 20..398): 3 columns (cx = 82, 209, 336)
     const int knobSize = 84;
-    knob1.setBounds   (40,  148, knobSize, knobSize);
-    knob2.setBounds   (167, 148, knobSize, knobSize);
-    mixKnob.setBounds (294, 148, knobSize, knobSize);
+    knob1.setBounds   (40,  174, knobSize, knobSize);
+    knob2.setBounds   (167, 174, knobSize, knobSize);
+    mixKnob.setBounds (294, 174, knobSize, knobSize);
 
-    knob3.setBounds   (40,  264, knobSize, knobSize);
-    knob4.setBounds   (167, 264, knobSize, knobSize);
+    knob3.setBounds   (40,  290, knobSize, knobSize);
+    knob4.setBounds   (167, 290, knobSize, knobSize);
 
     // MONO / WIDE Stereo Spread toggle neatly under MIX
-    stereoSwitchBounds = juce::Rectangle<int> (294, 264, 84, 84);
+    stereoSwitchBounds = juce::Rectangle<int> (294, 290, 84, 84);
 
-    // Mode-specific horizontal toggle switches (y = 366..406)
-    phaseStageBounds   = juce::Rectangle<int> (36,  366, 168, 40);
-    phaseEraBounds     = juce::Rectangle<int> (214, 366, 168, 40);
-    matrixSwitchBounds = juce::Rectangle<int> (74,  366, 270, 40);
+    // Mode-specific horizontal toggle switches (y = 392..432)
+    leftBottomToggleBounds   = juce::Rectangle<int> (36,  392, 168, 40);
+    rightBottomToggleBounds  = juce::Rectangle<int> (214, 392, 168, 40);
+    centerBottomToggleBounds = juce::Rectangle<int> (74,  392, 270, 40);
 
     // Right Bay: WET / ALL route buttons + 2 vertical 666 Hz Shelf faders
     // Fader height = 204 px, kThumbRadius = 12 px -> exact 180 px active travel (45 px per 6 dB)
-    shelfWetBtn.setBounds (414, 134, 62, 22);
-    shelfAllBtn.setBounds (482, 134, 62, 22);
+    shelfWetBtn.setBounds (414, 160, 62, 22);
+    shelfAllBtn.setBounds (482, 160, 62, 22);
 
-    const int shelfY = 172;
+    const int shelfY = 198;
     const int shelfH = 204;
     const int shelfW = 50;
     shelfLowSlider.setBounds  (440, shelfY, shelfW, shelfH);
     shelfHighSlider.setBounds (496, shelfY, shelfW, shelfH);
 
     // Bottom chrome stomp footswitch centered on pedal
-    stompBounds = juce::Rectangle<int> ((getWidth() - 88) / 2, 486, 88, 84);
+    stompBounds = juce::Rectangle<int> ((getWidth() - 88) / 2, 514, 88, 84);
 }

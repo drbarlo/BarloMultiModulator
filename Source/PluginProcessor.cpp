@@ -16,6 +16,8 @@ BarloVintageModAudioProcessor::BarloVintageModAudioProcessor()
     phase90Param      = apvts.getRawParameterValue ("phase90");
     phaseBlockParam   = apvts.getRawParameterValue ("phaseBlock");
     filterMatrixParam = apvts.getRawParameterValue ("filterMatrix");
+    vibeModernParam   = apvts.getRawParameterValue ("vibeModern");
+    vibeVibratoParam  = apvts.getRawParameterValue ("vibeVibrato");
     stereoWideParam   = apvts.getRawParameterValue ("stereoWide");
     shelfLowParam     = apvts.getRawParameterValue ("shelfLow666");
     shelfHighParam    = apvts.getRawParameterValue ("shelfHigh666");
@@ -31,20 +33,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout BarloVintageModAudioProcesso
     auto mixRange   = juce::NormalisableRange<float> (0.0f, 100.0f, 0.5f);
     auto shelfRange = juce::NormalisableRange<float> (-12.0f, 12.0f, 0.1f);
 
+    // Keep indices 0..3 identical to v1.0, append 4 (Boss PH-1R) and 5 (Uni-Vibe)
     params.push_back (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID ("mode", 1),
         "Pedal Mode",
-        juce::StringArray { "Micro Flange", "Phase 45/90", "Mistress", "FL-9" },
+        juce::StringArray { "Micro Flange", "Phase 45/90", "Mistress", "FL-9", "Boss PH-1R", "Uni-Vibe" },
         0));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID ("rate", 1), "Rate / Speed", knobRange, 3.2f));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID ("depth", 1), "Range / Width", knobRange, 5.5f));
+        juce::ParameterID ("depth", 1), "Range / Width / Depth / Intensity", knobRange, 6.0f));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID ("regen", 1), "Regen / Color", knobRange, 4.5f));
+        juce::ParameterID ("regen", 1), "Regen / Color / Res / Lamp Bias", knobRange, 4.8f));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID ("dtime", 1), "Delay Time", knobRange, 4.0f));
@@ -61,6 +64,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BarloVintageModAudioProcesso
 
     params.push_back (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID ("filterMatrix", 1), "Filter Matrix", false));
+
+    params.push_back (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID ("vibeModern", 1), "Uni-Vibe 69 Vint / Modern", false));
+
+    params.push_back (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID ("vibeVibrato", 1), "Uni-Vibe Chorus / Vibrato", false));
 
     params.push_back (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID ("stereoWide", 1), "Stereo Spread", false));
@@ -95,13 +104,14 @@ bool BarloVintageModAudioProcessor::isBusesLayoutSupported (const BusesLayout& l
 
 float BarloVintageModAudioProcessor::mapRateKnobToHz (float knob01, ModMode mode) noexcept
 {
-    // Exponential musical LFO taper calibrated to each real pedal's sweep range
     switch (mode)
     {
-        case ModMode::MicroFlange: return 0.07f * std::pow (6.5f / 0.07f, knob01);
-        case ModMode::Phase4590:   return 0.06f * std::pow (8.5f / 0.06f, knob01);
-        case ModMode::Mistress:    return 0.05f * std::pow (7.0f / 0.05f, knob01);
-        case ModMode::IbanezFL9:   return 0.06f * std::pow (8.0f / 0.06f, knob01);
+        case ModMode::MicroFlange: return 0.07f * std::pow (6.5f  / 0.07f, knob01);
+        case ModMode::Phase4590:   return 0.06f * std::pow (8.5f  / 0.06f, knob01);
+        case ModMode::Mistress:    return 0.05f * std::pow (7.0f  / 0.05f, knob01);
+        case ModMode::IbanezFL9:   return 0.06f * std::pow (8.0f  / 0.06f, knob01);
+        case ModMode::BossPH1R:    return 0.06f * std::pow (10.0f / 0.06f, knob01);
+        case ModMode::UniVibe:     return 0.22f * std::pow (9.0f  / 0.22f, knob01);
     }
     return 0.5f;
 }
@@ -156,11 +166,11 @@ void BarloVintageModAudioProcessor::prepareToPlay (double sampleRate, int sample
             ch.prepare (osRate);
     }
 
-    // Report exact latency for Cubase ADC (keeps parallel FX Channel Sends phase-aligned!)
+    // Report exact latency for Cubase ADC (keeps parallel FX Channel Sends phase-aligned)
     setLatencySamples (static_cast<int> (std::round (oversamplers[0]->getLatencyInSamples())));
 
     activeOsIndex = isNonRealtime() ? 1 : 0;
-    lastMode = static_cast<ModMode> (juce::jlimit (0, 3, static_cast<int> (std::round (modeParam->load()))));
+    lastMode = static_cast<ModMode> (juce::jlimit (0, 5, static_cast<int> (std::round (modeParam->load()))));
     lastShelfWetOnly = (shelfWetOnlyParam->load() > 0.5f);
     modeFadeGain = 1.0f;
 
@@ -211,7 +221,7 @@ void BarloVintageModAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
     }
 
     const auto currentMode = static_cast<ModMode> (
-        juce::jlimit (0, 3, static_cast<int> (std::round (modeParam->load()))));
+        juce::jlimit (0, 5, static_cast<int> (std::round (modeParam->load()))));
     const bool shelfWetOnly = (shelfWetOnlyParam->load() > 0.5f);
 
     if (currentMode != lastMode)
@@ -239,6 +249,8 @@ void BarloVintageModAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
     const bool phase90      = (phase90Param->load() > 0.5f);
     const bool phaseBlock   = (phaseBlockParam->load() > 0.5f);
     const bool filterMatrix = (filterMatrixParam->load() > 0.5f);
+    const bool vibeModern   = (vibeModernParam->load() > 0.5f);
+    const bool vibeVibrato  = (vibeVibratoParam->load() > 0.5f);
     const bool stereoWide   = (stereoWideParam->load() > 0.5f);
     const bool isActive     = (activeParam->load() > 0.5f);
 
@@ -301,6 +313,8 @@ void BarloVintageModAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
                 phase90,
                 phaseBlock,
                 filterMatrix,
+                vibeModern,
+                vibeVibrato,
                 mix01,
                 shLow,
                 shHigh,
@@ -332,7 +346,15 @@ void BarloVintageModAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
         smoothBypassMix.skip (numSamples);
     }
 
-    const float dispVal = freezeLfo ? 1.0f : VintageModChannel::evalAnalogLfo01 (static_cast<float> (lfoPhase));
+    // Drive Jewel LED from real Uni-Vibe incandescent lamp state in Uni-Vibe mode!
+    float dispVal = 0.5f;
+    if (freezeLfo)
+        dispVal = 1.0f;
+    else if (currentMode == ModMode::UniVibe)
+        dispVal = activeBank[0].getVibeLampState();
+    else
+        dispVal = VintageModChannel::evalAnalogLfo01 (static_cast<float> (lfoPhase));
+
     lfoDisplayAtomic.store (dispVal, std::memory_order_relaxed);
 }
 

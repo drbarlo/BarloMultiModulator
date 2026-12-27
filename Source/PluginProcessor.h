@@ -41,7 +41,7 @@ public:
     juce::AudioProcessorValueTreeState& getAPVTS() { return apvts; }
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-    // Live LFO position (0..1) for subtle rate-synced Jewel LED pulse on the pedal UI
+    // Live LFO / Uni-Vibe incandescent lamp position (0..1) for rate-synced Jewel LED pulse
     float getLfoDisplay01() const noexcept { return lfoDisplayAtomic.load (std::memory_order_relaxed); }
 
 private:
@@ -52,13 +52,15 @@ private:
 
     std::atomic<float>* modeParam         = nullptr;
     std::atomic<float>* knob1Param        = nullptr; // RATE / SPEED
-    std::atomic<float>* knob2Param        = nullptr; // RANGE / WIDTH
-    std::atomic<float>* knob3Param        = nullptr; // REGEN / COLOR
+    std::atomic<float>* knob2Param        = nullptr; // RANGE / WIDTH / DEPTH / INTENSITY
+    std::atomic<float>* knob3Param        = nullptr; // REGEN / COLOR / RES / LAMP BIAS
     std::atomic<float>* knob4Param        = nullptr; // D-TIME
     std::atomic<float>* mixParam          = nullptr; // 0..100% (default 50%)
     std::atomic<float>* phase90Param      = nullptr; // 0 = 45, 1 = 90
     std::atomic<float>* phaseBlockParam   = nullptr; // 0 = SCRIPT, 1 = BLOCK
     std::atomic<float>* filterMatrixParam = nullptr; // 0 = LFO, 1 = FILTER MATRIX
+    std::atomic<float>* vibeModernParam   = nullptr; // 0 = 69 VINT, 1 = MODERN
+    std::atomic<float>* vibeVibratoParam  = nullptr; // 0 = CHORUS, 1 = VIBRATO
     std::atomic<float>* stereoWideParam   = nullptr; // 0 = MONO, 1 = WIDE
     std::atomic<float>* shelfLowParam     = nullptr;
     std::atomic<float>* shelfHighParam    = nullptr;
